@@ -1,0 +1,42 @@
+services:
+  postgresPrimary:
+    image: bitnami/postgresql:latest
+    environment:
+      - POSTGRESQL_REPLICATION_MODE=master
+      - POSTGRESQL_REPLICATION_USER=${REPLICA_USER}
+      - POSTGRESQL_REPLICATION_PASSWORD=${REPLICA_PASSWORD}
+      - POSTGRESQL_USERNAME=${DB_USER}
+      - POSTGRESQL_PASSWORD=${DB_PASSWORD}
+      - POSTGRESQL_DATABASE=${DB_NAME}
+    ports:
+      - "${PRIMARY_DB_PORT}:5432"
+    volumes:
+      - pg_primary_data:/bitnami/postgresql
+
+  postgresReplica:
+    image: bitnami/postgresql:latest
+    depends_on:
+      - postgresPrimary
+    environment:
+      - POSTGRESQL_REPLICATION_MODE=slave
+      - POSTGRESQL_REPLICATION_USER=${REPLICA_USER}
+      - POSTGRESQL_REPLICATION_PASSWORD=${REPLICA_PASSWORD}
+      - POSTGRESQL_MASTER_HOST=postgresPrimary
+      - POSTGRESQL_USERNAME=${DB_USER}
+      - POSTGRESQL_PASSWORD=${DB_PASSWORD}
+    ports:
+      - "${REPLICA_DB_PORT}:5432"
+    volumes:
+      - pg_replica_data:/bitnami/postgresql
+
+  redisCache:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  pg_primary_data:
+  pg_replica_data:
+  redis_data:
