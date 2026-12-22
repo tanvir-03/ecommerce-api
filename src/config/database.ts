@@ -6,7 +6,7 @@ dotenv.config();
 
 // Primary Database for INSERT, UPDATE, DELETE
 export const primaryDb = new Pool({
-    host: 'localhost',
+    host: process.env.PRIMARY_DB_HOST || 'localhost',
     port: parseInt(process.env.PRIMARY_DB_PORT as string, 10),
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
@@ -15,7 +15,7 @@ export const primaryDb = new Pool({
 
 // Replica Database for SELECT only
 export const replicaDb = new Pool({
-    host: 'localhost',
+    host: process.env.REPLICA_DB_HOST || 'localhost',
     port: parseInt(process.env.REPLICA_DB_PORT as string, 10),
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,

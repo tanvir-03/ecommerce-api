@@ -17,3 +17,60 @@ export const getUserByEmail = async (email: string) => {
     const result = await replicaDb.query(sql, [email]);
     return result.rows[0];
 };
+
+export const getAllUsers = async () => {
+    // Exclude passwordHash from admin listings; use primary for immediate consistency
+    const sql = `
+        SELECT id, email, role, region, "totalSpent", "createdAt"
+        FROM "Users"
+        ORDER BY id ASC
+    `;
+    const result = await primaryDb.query(sql);
+    return result.rows;
+};
+
+export const getUserById = async (id: number) => {
+    const sql = `
+        SELECT id, email, role, region, "totalSpent", "createdAt"
+        FROM "Users"
+        WHERE id = $1
+    `;
+    const result = await primaryDb.query(sql, [id]);
+    return result.rows[0];
+};
+
+export const updateUser = async (
+    id: number,
+    email: string,
+    role: string,
+    region: string,
+    passwordHash?: string
+) => {
+    let result;
+    if (passwordHash) {
+        result = await primaryDb.query(
+            `UPDATE "Users"
+             SET email = $1, role = $2, region = $3, "passwordHash" = $4
+             WHERE id = $5
+             RETURNING id, email, role, region, "totalSpent", "createdAt"`,
+            [email, role, region, passwordHash, id]
+        );
+    } else {
+        result = await primaryDb.query(
+            `UPDATE "Users"
+             SET email = $1, role = $2, region = $3
+             WHERE id = $4
+             RETURNING id, email, role, region, "totalSpent", "createdAt"`,
+            [email, role, region, id]
+        );
+    }
+    return result.rows[0];
+};
+
+export const deleteUser = async (id: number) => {
+    const result = await primaryDb.query(
+        `DELETE FROM "Users" WHERE id = $1 RETURNING id`,
+        [id]
+    );
+    return result.rows[0];
+};
