@@ -18,6 +18,7 @@ This project uses a simulated e-commerce order management system to showcase how
 ## 🛠️ Tech Stack
 
 * **Backend:** Node.js, Express.js, TypeScript
+* **Frontend UI:** React, Vite, React Router DOM
 * **Database Engine:** PostgreSQL (Bitnami Image with Master/Slave replication)
 * **Caching Layer:** Redis
 * **Infrastructure:** Docker & Docker Compose (with mapped volumes for data persistence)
@@ -81,6 +82,39 @@ npx tsx watch src/index.ts
 ```
 
 The API will be available at `http://localhost:3000`.
+
+---
+
+## 🖥️ Frontend UI
+
+The `client/` directory contains a React + Vite UI that interacts with the API.
+
+### 1. Install UI dependencies
+
+```bash
+cd client
+npm install
+```
+
+### 2. Start the UI dev server
+
+```bash
+npm run dev
+```
+
+The UI will be available at `http://localhost:5173` (or the port Vite assigns). It calls the backend API at `http://localhost:3000`.
+
+### 3. Test using the UI
+
+Use the browser-based UI to exercise the architecture end-to-end:
+
+| Feature | UI Action | What to verify |
+|---------|-----------|----------------|
+| Security & Transactions | Register a user, create a product, place an order | Password hashed via `bcrypt`; order created in a SQL transaction; `totalSpent` denormalized |
+| Read Replica | View order history | Response states `"source": "PostgreSQL Replica"` |
+| Redis Cache | View trending products | First load hits `"source": "PostgreSQL Database"`; reload hits `"source": "Redis Cache"` |
+| Data Archiving | Trigger archive | Old orders move from `Orders` to `ArchivedOrders` |
+| Database Sharding | Insert users by region (US/EU) | Users routed to physically isolated `shop_us` / `shop_eu` databases |
 
 ---
 
