@@ -36,13 +36,10 @@ export type Product = {
 };
 
 export type Order = {
-  id: number;
-  userId: number;
-  productId: number;
-  quantity: number;
-  price: number;
+  orderId: number;
   totalAmount: number;
   orderDate: string;
+  status: string;
 };
 
 export const api = {

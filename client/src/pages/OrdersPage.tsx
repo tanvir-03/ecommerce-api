@@ -149,19 +149,17 @@ export const OrdersPage = ({ notify }: { notify: (m: string, t?: 'success' | 'er
                 <thead>
                   <tr>
                     <th>ID</th>
-                    <th>Product ID</th>
-                    <th>Qty</th>
                     <th>Total</th>
+                    <th>Status</th>
                     <th>Date</th>
                   </tr>
                 </thead>
                 <tbody>
                   {history?.data.map((o: Order) => (
-                    <tr key={o.id}>
-                      <td>#{o.id}</td>
-                      <td>#{o.productId}</td>
-                      <td>{o.quantity}</td>
+                    <tr key={o.orderId}>
+                      <td>#{o.orderId}</td>
                       <td>${o.totalAmount}</td>
+                      <td>{o.status}</td>
                       <td>{new Date(o.orderDate).toLocaleDateString()}</td>
                     </tr>
                   ))}

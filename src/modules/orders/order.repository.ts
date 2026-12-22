@@ -43,18 +43,9 @@ export const getOrderHistory = async (userId: number) => {
             o.id AS "orderId", 
             o."orderDate", 
             o."totalAmount", 
-            o.status,
-            json_agg(
-                json_build_object(
-                    'productId', oi."productId", 
-                    'quantity', oi.quantity, 
-                    'price', oi."priceAtPurchase"
-                )
-            ) AS items
+            o.status
         FROM "Orders" o
-        JOIN "OrderItems" oi ON o.id = oi."orderId"
         WHERE o."userId" = $1
-        GROUP BY o.id
         ORDER BY o."orderDate" DESC;
     `;
     const result = await replicaDb.query(sql, [userId]);
