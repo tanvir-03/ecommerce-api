@@ -2,6 +2,8 @@ import { Pool } from 'pg';
 import dotenv from 'dotenv';
 dotenv.config();
 
+import bcrypt from 'bcrypt';
+
 const usShard = new Pool({
     host: process.env.PRIMARY_DB_HOST || 'localhost',
     port: parseInt(process.env.PRIMARY_DB_PORT as string, 10),
@@ -24,11 +26,11 @@ export const getDatabaseForUser = (region: string): Pool => {
 
 export const insertUserIntoShard = async (email: string, region: string) => {
     const db = getDatabaseForUser(region);
-    const dummyHash = '$2b$10$demoHashedPasswordString';
+    const passwordHash = await bcrypt.hash(email, 10);
 
     const result = await db.query(
         `INSERT INTO "Users" (email, "passwordHash", region) VALUES ($1, $2, $3) RETURNING *`,
-        [email, dummyHash, region],
+        [email, passwordHash, region],
     );
     return result.rows[0];
 };
@@ -41,6 +43,7 @@ export const getUsersFromShard = async (region: string) => {
 
 export const saveUser = async (email: string, region: string) => {
     const dbShard = getDatabaseForUser(region);
-    const sql = `INSERT INTO "Users" (email, region) VALUES ($1, $2)`;
-    await dbShard.query(sql, [email, region]);
+    const passwordHash = await bcrypt.hash(email, 10);
+    const sql = `INSERT INTO "Users" (email, "passwordHash", region) VALUES ($1, $2, $3)`;
+    await dbShard.query(sql, [email, passwordHash, region]);
 };
