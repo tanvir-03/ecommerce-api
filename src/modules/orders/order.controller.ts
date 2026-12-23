@@ -8,7 +8,7 @@ export const placeOrder = async (req: Request, res: Response) => {
         const result = await orderRepository.createOrderTransaction(userId, productId, quantity, price);
         res.status(201).json({ message: 'Order placed successfully', result });
     } catch (error: any) {
-        res.status(500).json({ error: 'Order failed' });
+        res.status(400).json({ error: error.message || 'Order failed' });
     }
 };
 

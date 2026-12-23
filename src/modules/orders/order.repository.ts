@@ -5,11 +5,24 @@ export const createOrderTransaction = async (userId: number, productId: number, 
     try {
         await client.query('BEGIN'); // Start Transaction
 
+        // 0. Check stock availability
+        const stockRes = await client.query(
+            `SELECT "stockCount" FROM "Products" WHERE id = $1 FOR UPDATE`,
+            [productId]
+        );
+        if (stockRes.rows.length === 0) {
+            throw new Error('Product not found');
+        }
+        const stockCount = stockRes.rows[0].stockCount;
+        if (quantity > stockCount) {
+            throw new Error(`Insufficient stock. Available: ${stockCount}`);
+        }
+
         const totalAmount = quantity * price;
 
         // 1. Create the Order
         const orderRes = await client.query(
-            `INSERT INTO "Orders" ("userId", "totalAmount") VALUES ($1, $2) RETURNING id`,
+            `INSERT INTO "Orders" ("userId", "totalAmount", "status") VALUES ($1, $2, 'completed') RETURNING id`,
             [userId, totalAmount]
         );
         const orderId = orderRes.rows[0].id;
@@ -20,7 +33,13 @@ export const createOrderTransaction = async (userId: number, productId: number, 
             [orderId, productId, quantity, price]
         );
 
-        // 3. Update the Denormalized totalSpent column on the User
+        // 3. Deduct stock from the Product
+        await client.query(
+            `UPDATE "Products" SET "stockCount" = "stockCount" - $1 WHERE id = $2`,
+            [quantity, productId]
+        );
+
+        // 4. Update the Denormalized totalSpent column on the User
         await client.query(
             `UPDATE "Users" SET "totalSpent" = "totalSpent" + $1 WHERE id = $2`,
             [totalAmount, userId]

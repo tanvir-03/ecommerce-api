@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { api, type Order } from '@/api';
+import { useState, useEffect } from 'react';
+import { api, type Order, type User, type Product } from '@/api';
 
 export const OrdersPage = ({ notify }: { notify: (m: string, t?: 'success' | 'error') => void }) => {
   const [error, setError] = useState<string | null>(null);
@@ -7,20 +7,41 @@ export const OrdersPage = ({ notify }: { notify: (m: string, t?: 'success' | 'er
   const [placing, setPlacing] = useState(false);
   const [history, setHistory] = useState<{ source: string; data: Order[] } | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [users, setUsers] = useState<User[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    api.users.list().then((r) => setUsers(r.data)).catch(() => {});
+    api.products.list().then((r) => setProducts(r.data)).catch(() => {});
+  }, []);
+
+  const selectedProduct = products.find((p) => String(p.id) === form.productId);
+
+  const handleProductChange = (productId: string) => {
+    const p = products.find((x) => String(x.id) === productId);
+    setForm((f) => ({ ...f, productId, price: p ? String(p.price) : '' }));
+  };
 
   const handlePlace = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPlacing(true);
     setError(null);
+    const qty = Number(form.quantity);
+    if (selectedProduct && qty > selectedProduct.stockCount) {
+      setError(`Quantity exceeds stock (${selectedProduct.stockCount} available)`);
+      return;
+    }
+    setPlacing(true);
     try {
       await api.orders.place({
         userId: Number(form.userId),
         productId: Number(form.productId),
-        quantity: Number(form.quantity),
+        quantity: qty,
         price: Number(form.price),
       });
       notify('Order placed successfully', 'success');
       setForm({ userId: '', productId: '', quantity: '', price: '' });
+      // refresh products to reflect deducted stock
+      api.products.list().then((r) => setProducts(r.data)).catch(() => {});
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -64,22 +85,30 @@ export const OrdersPage = ({ notify }: { notify: (m: string, t?: 'success' | 'er
           <form className="form" onSubmit={handlePlace}>
             <div className="form-row">
               <div className="field">
-                <label>User ID</label>
-                <input
+                <label>User</label>
+                <select
                   required
-                  type="number"
                   value={form.userId}
                   onChange={(e) => setForm({ ...form, userId: e.target.value })}
-                />
+                >
+                  <option value="">Select user</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>{u.email} (#{u.id})</option>
+                  ))}
+                </select>
               </div>
               <div className="field">
-                <label>Product ID</label>
-                <input
+                <label>Product</label>
+                <select
                   required
-                  type="number"
                   value={form.productId}
-                  onChange={(e) => setForm({ ...form, productId: e.target.value })}
-                />
+                  onChange={(e) => handleProductChange(e.target.value)}
+                >
+                  <option value="">Select product</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name} (stock: {p.stockCount})</option>
+                  ))}
+                </select>
               </div>
               <div className="field">
                 <label>Quantity</label>
@@ -87,6 +116,7 @@ export const OrdersPage = ({ notify }: { notify: (m: string, t?: 'success' | 'er
                   required
                   type="number"
                   min="1"
+                  max={selectedProduct?.stockCount}
                   value={form.quantity}
                   onChange={(e) => setForm({ ...form, quantity: e.target.value })}
                 />
@@ -99,10 +129,16 @@ export const OrdersPage = ({ notify }: { notify: (m: string, t?: 'success' | 'er
                   step="0.01"
                   min="0"
                   value={form.price}
+                  readOnly
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
                 />
               </div>
             </div>
+            {selectedProduct && (
+              <div style={{ marginBottom: '0.75rem', color: 'var(--text-muted)' }}>
+                Selected: {selectedProduct.name} — price ${selectedProduct.price}, stock {selectedProduct.stockCount}
+              </div>
+            )}
             <button className="btn btn-primary" disabled={placing}>
               {placing ? 'Placing...' : 'Place Order'}
             </button>
@@ -113,9 +149,7 @@ export const OrdersPage = ({ notify }: { notify: (m: string, t?: 'success' | 'er
         <div className="card" style={{ gridColumn: '1 / -1' }}>
           <h3>Order History (Read Replica)</h3>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginBottom: '1rem' }}>
-            <input
-              type="number"
-              placeholder="User ID"
+            <select
               className="btn-outline"
               style={{
                 padding: '0.65rem 1rem',
@@ -124,7 +158,13 @@ export const OrdersPage = ({ notify }: { notify: (m: string, t?: 'success' | 'er
                 flex: 1,
               }}
               onChange={(e) => setForm({ ...form, userId: e.target.value })}
-            />
+              value={form.userId}
+            >
+              <option value="">Select User ID</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>{u.email} (#{u.id})</option>
+              ))}
+            </select>
             <button
               className="btn btn-outline"
               disabled={historyLoading}
